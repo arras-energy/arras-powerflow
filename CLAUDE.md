@@ -83,7 +83,7 @@ make docs
 installed, and replaces an editable `arras` with `main` when it resolves
 the requirement anew; to test against an `arras` working copy, install it
 first (`pip install -e ../arras`) and then this package with
-`pip install --no-deps -e .`. Tests take about 15 seconds, need no
+`pip install --no-deps -e .`. Tests take under 30 seconds, need no
 network, and turn `arras` module installs off (`conftest.py`). CI
 installs non-editable and also runs weekly, because `arras` `main`
 changes without a push here.
@@ -92,10 +92,9 @@ changes without a push here.
 
 - The package imports the private `arras._core`, `arras._values`, and
   `arras._pypower` (`DESIGN.md`, Known issues).
-- The class validation finds 16 differences from gridlabd's class
-  definitions: the `load` power factor defaults (#4, which changes
-  results) and four other classes (#5). They are `EXPECTED` in
-  `_test/test_validate_classes.py`; fix them through those issues.
+- The class validation finds 7 differences from gridlabd's class
+  definitions, in four classes (#5). They are `EXPECTED` in
+  `_test/test_validate_classes.py`; fix them through that issue.
 - Child and swing meters measure the wrong current (#1, #3), and the IEEE
   13 feeder of `test_fqm_constant_pq` does not converge (#2);
   `arras-generators` and `arras-commercial` work around them in their

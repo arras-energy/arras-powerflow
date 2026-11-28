@@ -1,7 +1,7 @@
 # Package
 
 - [x] Move the `powerflow` package from `arras` to its own distribution (see `DESIGN.md` group 1, decision 1.9, arras-energy/arras#103)
-- [x] Class validation against gridlabd's source (see `src/powerflow/_validate/`, decision 1.6); its differences are #4 and #5
+- [x] Class validation against gridlabd's source (see `src/powerflow/_validate/`, decision 1.6); its differences are #5 (#4 fixed)
 - [x] Doctests of the README and the module docstrings
 - [x] Create the `approved` and `priority: *` labels
 - [x] Copy the open `arras` issues specific to the package (arras-energy/arras#65, #72, #74 are #1, #2, #3)
@@ -13,7 +13,8 @@
 # Module
 
 - [x] Every class gridlabd's `module/powerflow` registers (decisions 12.1 to 12.35)
-- [ ] The `load` power factor defaults (#4) and the other class definition differences (#5)
+- [x] The `load` power factor defaults (#4)
+- [ ] The other class definition differences (#5)
 - [ ] Meters measure their own current injection (#1, #3)
 - [ ] The IEEE 13 feeder of `test_fqm_constant_pq` converges with NR (#2)
 - [ ] The `restoration` algorithm, and reliability (faults, reclosing, sectionalizing) with the `reliability` module (open question 12, arras-energy/arras#67)

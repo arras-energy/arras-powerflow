@@ -17,7 +17,7 @@ installs `arras`, numpy, and scipy with it (`requirements.txt`). A few
 tests load the `climate`, `pypower`, and `tape` modules, which are in their
 own distributions (decision 1.3); `--no-deps` keeps the installed `arras`.
 The repository's `conftest.py` turns `arras` module installs off, so the
-tests use no network and no credentials, and finish in about 15 seconds.
+tests use no network and no credentials, and finish in under 30 seconds.
 
 `conftest.py` runs each test in an empty temporary folder with empty
 `arras.oclass.Class.registry` and `arras.module.Module.registry`, ignores
@@ -156,7 +156,8 @@ test_powerflow_load.py
 loads in `load` objects (complex and part properties, explicit delta,
 constant current, impedance) against `reference()` with NR and FD_BX, and
 the measured voltages; a part changed during a run; a delta (phase `D`)
-load; the ZIP form and its sum warning; frequency-dependent impedances;
+load; the ZIP form, its power factors' default of 1 (#4), and its sum
+warning; frequency-dependent impedances;
 the triplex error. A closed capacitor against a node with the same shunt
 admittance; a manual change after the time delay; VOLT control closing
 the capacitors and counting the switches; banked VAR control after the

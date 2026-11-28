@@ -104,6 +104,33 @@ object load {{ name n1; phases {phases}; parent n0; base_power_B 100000; power_f
     assert vload*powerflow.get_complex(m, "n1", "constant_current_B").conjugate() == pytest.approx(s)
     assert abs(vload)**2/powerflow.get_complex(m, "n1", "constant_impedance_B").conjugate() == pytest.approx(20000)
 
+def test_zip_default_pf(helpers):
+    """The power factors default to 1 pu, as gridlabd publishes them
+    (arras-energy/arras-powerflow#4): a ZIP form without them draws real
+    power; an explicit 0 is purely reactive, as gridlabd computes it"""
+    Model().read_glm("module powerflow;\n")
+    oclass = Class.find("load", module="powerflow")
+    for x in "ABC":
+        for kind in ("power", "current", "impedance"):
+            assert oclass.find_property(f"{kind}_pf_{x}").default == "1 pu"
+    glm = f"""
+object node {{ name n0; phases ABCN; nominal_voltage {VNOM}; bustype SWING; }}
+object link {{ name l1; phases ABCN; from n0; to n1; }}
+object load {{ name n1; phases ABCN; nominal_voltage {VNOM}; base_power_A 1000; power_fraction_A 1; current_fraction_A 0; impedance_fraction_A 0;
+    base_power_B 1000; power_fraction_B 0; current_fraction_B 0.5; impedance_fraction_B 0.5; }}
+object load {{ name n2; phases ABCN; parent n0; base_power_C 1000; power_fraction_C 1; current_fraction_C 0; impedance_fraction_C 0; power_pf_C 0; }}
+"""
+    m = helpers.run(glm, lines=False).model
+    assert powerflow.get_double(m, "n1", "power_pf_A") == 1
+    assert powerflow.get_complex(m, "n1", "constant_power_A") == pytest.approx(1000)
+    vload = cmath.rect(VNOM, -2*math.pi/3)
+    s_i = vload*powerflow.get_complex(m, "n1", "constant_current_B").conjugate()
+    s_z = abs(vload)**2/powerflow.get_complex(m, "n1", "constant_impedance_B").conjugate()
+    assert (s_i, s_z) == (pytest.approx(500), pytest.approx(500))
+    power_in = powerflow.get_complex(m, "l1", "power_in")
+    assert power_in.real == pytest.approx(2000, rel=1e-3) and abs(power_in.imag) < 1
+    assert powerflow.get_complex(m, "n2", "constant_power_C") == pytest.approx(1000j)
+
 def test_zip_sum_warning(helpers):
     glm = f"""
 object node {{ name n0; phases ABCN; nominal_voltage {VNOM}; bustype SWING; }}

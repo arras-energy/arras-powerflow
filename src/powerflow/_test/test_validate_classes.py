@@ -26,15 +26,6 @@ extract = _load("extract_classes")
 EXPECTED = [
     "node.frequency_measure_type: description gridlabd 'PLL frequency measurement', arras 'Frequency measurement dynamics-capable implementation'",
     "node.GFA_trip_method: description gridlabd 'GFA trip for over-voltage', arras 'Reason for GFA trip - what caused the GFA to activate'",
-    "load.power_pf_A: default gridlabd '1 pu', arras '0.0'",
-    "load.current_pf_A: default gridlabd '1 pu', arras '0.0'",
-    "load.impedance_pf_A: default gridlabd '1 pu', arras '0.0'",
-    "load.power_pf_B: default gridlabd '1 pu', arras '0.0'",
-    "load.current_pf_B: default gridlabd '1 pu', arras '0.0'",
-    "load.impedance_pf_B: default gridlabd '1 pu', arras '0.0'",
-    "load.power_pf_C: default gridlabd '1 pu', arras '0.0'",
-    "load.current_pf_C: default gridlabd '1 pu', arras '0.0'",
-    "load.impedance_pf_C: default gridlabd '1 pu', arras '0.0'",
     "triplex_node.frequency_measure_type: keywords gridlabd {'PLL': 3, 'SIMPLE': 2, 'NONE': 1}, arras {'PLL': 2, 'SIMPLE': 1, 'NONE': 0}",
     "triplex_node.frequency_measure_type: description gridlabd 'PLL frequency measurement', arras 'Frequency measurement dynamics-capable implementation'",
     "triplex_line: properties gridlabd [], arras ['configuration', 'length']",
@@ -42,7 +33,7 @@ EXPECTED = [
     "currdump.mode: description gridlabd None, arras 'dumps the currents in either polar or rectangular notation'",
 ]
 """Differences recorded in `_validate/README.md` (the class definitions that
-differ from gridlabd's, arras-energy/arras-powerflow issue: see the README)"""
+differ from gridlabd's, arras-energy/arras-powerflow#5)"""
 
 COMMIT = "076e78a6c16b2fbe472a31854f87bfee6deae5a9"
 """gridlabd commit of `_validate/data/gridlabd_classes.json` (the reference

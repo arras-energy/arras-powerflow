@@ -62,13 +62,12 @@ runs it and checks that it finds only the differences recorded below.
 
 2026-11-28, `powerflow` as moved from `arras` (decision 1.9) against
 gridlabd 076e78a: the class order, every parent class, every pass
-configuration and readiness level, and all but 13 of the 1382 properties
+configuration and readiness level, and all but 4 of the 1382 properties
 match in type, unit, flags, keywords, default, and description;
-**16 differences**:
+**7 differences** (16 before arras-energy/arras-powerflow#4 was fixed):
 
 | Difference | Lines | Issue |
 | ---------- | ----- | ----- |
-| `load.power_pf_X`, `current_pf_X`, `impedance_pf_X` default to 0 (gridlabd: `1 pu`), so a ZIP load without them draws reactive power | 9 | arras-energy/arras-powerflow#4 |
 | `node.frequency_measure_type`, `node.GFA_trip_method`, `triplex_node.frequency_measure_type` keep their own description; gridlabd publishes the description written after their last keyword | 3 | arras-energy/arras-powerflow#5 |
 | `triplex_node.frequency_measure_type` keyword values 0, 1, 2 (gridlabd and `node`: 1, 2, 3) | 1 | arras-energy/arras-powerflow#5 |
 | `triplex_line` publishes `configuration` and `length` again (gridlabd: inherited from `line` only) | 1 | arras-energy/arras-powerflow#5 |
