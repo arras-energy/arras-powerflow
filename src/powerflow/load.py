@@ -12,7 +12,7 @@ Syntax
         constant_impedance_A <complex> Ohm;
         base_power_A <real> VA;              // ZIP form, also _B, _C
         power_fraction_A <real> pu;          // also current_, impedance_
-        power_pf_A <real> pu;                // also current_pf_, impedance_pf_
+        power_pf_A <real> pu;                // also current_pf_, impedance_pf_ (default 1)
         // and the other properties of node
     }
 
@@ -31,7 +31,8 @@ are added to the node's accumulators before each solution, as gridlabd's
 - with `base_power_X` not 0 (the ZIP form), `constant_power_X`,
   `constant_current_X`, and `constant_impedance_X` are replaced by the
   power, current, and impedance fractions of the base power at their
-  power factors (a negative power factor is leading), the current at the
+  power factors (1 by default, as gridlabd publishes them; a negative
+  power factor is leading, and 0 is purely reactive), the current at the
   phase's nominal angle and the impedance at `nominal_voltage`; when the
   fractions do not sum to 1, `power_fraction_X` takes the difference, with
   a warning when it exceeds 0.001; when `base_power_X` returns to 0, the
@@ -134,7 +135,7 @@ def _zip_properties() -> tuple:
     result = [(f"base_power_{x}[VA]", "double", prop(f"in similar format as ZIPload, this represents the nominal power on phase {x} before applying ZIP fractions")) for x in "ABC"]
     for x in "ABC":
         for kind in ("power", "current", "impedance"):
-            result.append((f"{kind}_pf_{x}[pu]", "double", prop(f"in similar format as ZIPload, this is the power factor of the phase {x} constant {kind} portion of load")))
+            result.append((f"{kind}_pf_{x}[pu]", "double", prop(f"in similar format as ZIPload, this is the power factor of the phase {x} constant {kind} portion of load", "1 pu")))
     for x in "ABC":
         for kind in ("power", "current", "impedance"):
             result.append((f"{kind}_fraction_{x}[pu]", "double", prop(f"this is the constant {kind} fraction of base power on phase {x}")))
