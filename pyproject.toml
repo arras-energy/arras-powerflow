@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+dependencies = {file=["requirements.txt"]}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["powerflow*"]
+
+[tool.setuptools.package-data]
+# data files gridlabd installs with the module, read at run time (decision 12.32)
+powerflow = ["data/*.csv"]
+
+[project]
+name = "arras-powerflow"
+version = "0.0.0"
+description = "Arras Energy GridLAB-D powerflow module"
+authors = [
+    {name = "David P. Chassin <dchassin@eudoxys.com>"},
+    ]
+maintainers = [
+    {name = "David P. Chassin <dchassin@eudoxys.com>"},
+    ]
+readme = "README.md"
+requires-python = "== 3.12.*"
+keywords = ["github","python","arras","gridlabd","powerflow","power flow","distribution network","unbalanced three-phase","pypower"]
+license = "MIT"
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3 :: Only",
+    ]
+dynamic=["dependencies"]
+
+[project.urls]
+Homepage = "https://github.com/arras-energy/arras-powerflow"
+Documentation = "https://arras-energy.github.io/arras-powerflow"
+Repository = "https://github.com/arras-energy/arras-powerflow.git"
+Issues = "https://github.com/arras-energy/arras-powerflow/issues"
+
+# the gridlabd powerflow module (see arras.model.MODULE_ENTRY_POINTS)
+[project.entry-points."arras.modules"]
+powerflow = "powerflow:load"
+
+[tool.pytest.ini_options]
+testpaths = ["src/powerflow/_test"]
+
+# Test coverage (CI runs `pytest --cov`; needs pytest-cov)
+[tool.coverage.run]
+source_pkgs = ["powerflow"]
+omit = ["*/powerflow/_test/*", "*/powerflow/_validate/*"]
+branch = true
+relative_files = true
+
+[tool.coverage.paths]
+# CI installs non-editable: report site-packages files as the source tree
+source = ["src/powerflow/","*/site-packages/powerflow/"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+precision = 1
