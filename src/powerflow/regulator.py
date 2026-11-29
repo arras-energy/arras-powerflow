@@ -27,6 +27,19 @@ a type A regulator and `a = 1 - tap*tapChangePer` for type B, and
 `Yr = 1/regulator_resistance`, the admittance is gridlabd's NR admittance:
 `Yff = Yr/a^2`, `Yft = Ytf = -Yr/a`, `Ytt = Yr`, phase by phase.
 
+An `OPEN_DELTA_ABBC` regulator (all three phases required) is two
+single-phase regulators: regulator 1 between phases A and B (`tap_A`,
+ratio `a1`, series winding in line A) and regulator 2 between phases B and
+C (`tap_B`, ratio `a2`, series winding in line C); `tap_C` has no effect.
+With Kersting's matrices `V_out = A V_in` at no load (`V_AB = a1 V_ab`,
+`V_BC = a2 V_bc`, no zero sequence at the output) and `I_in = d I_out`, and
+`Y = Yr` on each phase, the admittance is `Yff = d Y A`, `Yft = -d Y`,
+`Ytf = -Y A`, `Ytt = Y` (gridlabd's NR matrices of arras-energy/gridlabd#417),
+which reduce to the wye-wye blocks when `A = d = diag(1/a)`. As in
+gridlabd, the output is a three-wire circuit: zero-sequence output current
+is not carried to the input. In the DC and fast-decoupled methods each
+phase conducts through `Ytf` (`paths()`), since `Yft` has no phase B term.
+
 The taps start at `tap_A`, `tap_B`, `tap_C` when they are set, else at the
 configuration's `tap_pos_A` ... (0 when those are not set either). With
 `MANUAL` control the taps follow `tap_A` ... at each solution. With the
@@ -42,7 +55,13 @@ monitors:
   settings (`compensator_r_setting_X + j compensator_x_setting_X`, volts);
 
 each phase (`INDIVIDUAL`) or the phase `PT_phase` (and `CT_phase`) for all
-three (`BANK`). The band is `band_center -/+ band_width/2`. The first
+three (`BANK`). An `OPEN_DELTA_ABBC` regulator senses line-to-line
+voltages: regulator 1 `V_ab` (with `a1 I_A` and the phase A compensator
+settings), regulator 2 `V_cb` (with `a2 I_C` and the phase B settings, so
+that its compensator combines the voltage and current of the same
+winding); its band is therefore line-to-line, `BANK` selects regulator 1
+with `PT_phase`/`CT_phase` `A` and regulator 2 with `B`, and with
+`INDIVIDUAL` reverse-flow control regulator 2 follows phase C's flow. The band is `band_center -/+ band_width/2`. The first
 time the regulator acts, it moves its taps at once by
 `ceil(|band_center - V| / (band_center*tapChangePer))`; afterwards, a
 voltage out of band starts the `dwell_time`, after which the taps move one
@@ -63,7 +82,11 @@ When it initializes, a regulator is expected to:
    ("invalid regulator configuration");
 3. fail when its control is `REMOTE_NODE` and its `sense_node` is not a
    node ("Remote sensing node not found");
-4. warn when `regulator_resistance` is 0 and use
+4. fail when its configuration's `connect_type` is neither `WYE_WYE` nor
+   `OPEN_DELTA_ABBC` ("Regulator connect type not supported yet"), or is
+   `OPEN_DELTA_ABBC` and the regulator lacks one of the phases A, B, C
+   ("Regulator:NAME OPEN_DELTA_ABBC connections require phases A, B and C");
+5. warn when `regulator_resistance` is 0 and use
    `powerflow::default_resistance`.
 
 Caveats
@@ -87,6 +110,9 @@ Differences from gridlabd (as of gridlabd master 076e78a, 2026-08-16)
 2. A zero `regulator_resistance` becomes `default_resistance`, as
    gridlabd's warning says (gridlabd keeps 0, a singular matrix).
 3. Regulators work with every solver method.
+4. `OPEN_DELTA_ABBC` regulators work with every solver method and in the
+   automatic controls, as in arras-energy/gridlabd#417 (gridlabd master
+   solves them with FBS and `MANUAL` control only).
 
 References
 ----------
@@ -106,7 +132,7 @@ from ._base import prop
 from ._common import (TS_NEVER, PHASE_A, PHASE_B, PHASE_C, isa, ref, g, msg, get_int, get_double,
     get_complex, set_int, set_double, object_state, PowerflowError)
 from .link import Link
-from .regulator_configuration import MANUAL, OUTPUT_VOLTAGE, REMOTE_NODE, LINE_DROP_COMP, BANK, WYE_WYE
+from .regulator_configuration import MANUAL, OUTPUT_VOLTAGE, REMOTE_NODE, LINE_DROP_COMP, BANK, WYE_WYE, OPEN_DELTA_ABBC
 
 TYPE_A, TYPE_B = 1, 2
 """`Type` values"""
@@ -153,8 +179,11 @@ class Regulator(Link):
         control = get_int(model, config, "Control")
         if control == REMOTE_NODE and not isa(model, ref(model, name, "sense_node"), "node"):
             raise PowerflowError("Remote sensing node not found")
-        if get_int(model, config, "connect_type") != WYE_WYE:
+        connect = get_int(model, config, "connect_type")
+        if connect not in (WYE_WYE, OPEN_DELTA_ABBC):
             raise PowerflowError("Regulator connect type not supported yet")
+        if connect == OPEN_DELTA_ABBC and not cls.phase_mask(model, name).all():
+            raise PowerflowError(f"Regulator:{name} OPEN_DELTA_ABBC connections require phases A, B and C")
         if get_int(model, config, "Type") not in (TYPE_A, TYPE_B):
             raise PowerflowError("invalid regulator type")
         resistance = get_double(model, name, "regulator_resistance")
@@ -199,11 +228,41 @@ class Regulator(Link):
         return get_double(model, config, "regulation")/get_int(model, config, "raise_taps")
 
     @classmethod
+    def open_delta(cls, model:Any, name:str) -> bool:
+        """`True` for an `OPEN_DELTA_ABBC` regulator"""
+        return get_int(model, cls.config(model, name), "connect_type") == OPEN_DELTA_ABBC
+
+    @classmethod
+    def open_delta_matrices(cls, model:Any, name:str) -> tuple[np.ndarray,np.ndarray]:
+        """Voltage and current matrices `(A, d)` of an `OPEN_DELTA_ABBC`
+        regulator (gridlabd `A_mat`, `d_mat`): `V_out = A V_in` at no load
+        and `I_in = d I_out`, from the ratios `a1` (`tap_A`) and `a2`
+        (`tap_B`)"""
+        a1, a2, _ = cls.ratios(model, name)
+        w = np.array([[2, 1, 0], [0, 2, 1], [1, 0, 2]])/3
+        tmp = np.array([[1/a1, 0, 0], [0, 1/a2, 0], [-1/a1, -1/a2, 0]])
+        dmat = np.array([[1, -1, 0], [0, 1, -1], [-1, 0, 1]])
+        d = np.array([[1/a1, 0, 0], [-1/a1, 0, -1/a2], [0, 0, 1/a2]])
+        return (w @ tmp @ dmat).astype(complex), d.astype(complex)
+
+    @classmethod
     def admittance(cls, model:Any, name:str) -> tuple[np.ndarray,np.ndarray,np.ndarray,np.ndarray]:
         """gridlabd's NR admittance (see the module description)"""
         a = cls.ratios(model, name)
         yr = cls.phase_mask(model, name)/get_double(model, name, "regulator_resistance")
+        if cls.open_delta(model, name):
+            amat, d = cls.open_delta_matrices(model, name)
+            y = np.diag(yr).astype(complex)
+            return d @ y @ amat, -d @ y, -y @ amat, y
         return np.diag(yr/a**2).astype(complex), np.diag(-yr/a).astype(complex), np.diag(-yr/a).astype(complex), np.diag(yr).astype(complex)
+
+    @classmethod
+    def paths(cls, model:Any, name:str) -> list[tuple[int,...]]|None:
+        """An `OPEN_DELTA_ABBC` regulator conducts from each input phase to
+        the same output phase through `Ytf` (its `Yft` has no phase B term,
+        since no series winding is in line B); `None` (same-slot paths)
+        otherwise"""
+        return [(1, k, 0, k) for k in range(3)] if cls.open_delta(model, name) else None
 
     @classmethod
     def admittance_key(cls, model:Any, name:str) -> tuple:
@@ -211,7 +270,8 @@ class Regulator(Link):
         type and regulation"""
         config = cls.config(model, name)
         return super().admittance_key(model, name) + (tuple(cls.taps(model, name)), get_double(model, name, "regulator_resistance"),
-            get_int(model, config, "Type"), get_double(model, config, "regulation"), get_int(model, config, "raise_taps"))
+            get_int(model, config, "Type"), get_double(model, config, "regulation"), get_int(model, config, "raise_taps"),
+            get_int(model, config, "connect_type"))
 
     #
     # Control
@@ -227,6 +287,8 @@ class Regulator(Link):
         node = ref(model, name, "sense_node") if control == REMOTE_NODE else ref(model, name, "to")
         volts = [get_complex(model, node, f"voltage_{x}") for x in "ABC"]
         pt = {PHASE_A: 0, PHASE_B: 1, PHASE_C: 2}.get(get_int(model, config, "PT_phase"), 0)
+        if cls.open_delta(model, name):
+            return cls._monitored_open_delta(model, name, volts, pt)
         if control in (OUTPUT_VOLTAGE, REMOTE_NODE):
             return [volts[pt]]*3 if bank else volts
         if control != LINE_DROP_COMP:
@@ -243,6 +305,43 @@ class Regulator(Link):
         return [volts[k]/ptr - (current[k]/ctr*comp[k] if ctr != 0 else 0) for k in range(3)]
 
     @classmethod
+    def _monitored_open_delta(cls, model:Any, name:str, volts:list[complex], pt:int) -> list[complex]:
+        """`monitored()` of an `OPEN_DELTA_ABBC` regulator: regulator 1
+        (`tap_A`) senses `V_ab` with current `I_a` and the phase A
+        compensator settings, regulator 2 (`tap_B`) senses `V_cb` with
+        current `I_c` and the phase B settings; the third value is not
+        used (see the module description)"""
+        # pylint: disable=too-many-locals
+        config = cls.config(model, name)
+        control = get_int(model, config, "Control")
+        bank = get_int(model, config, "control_level") == BANK
+        sense = [volts[0] - volts[1], volts[2] - volts[1]]
+        if control == LINE_DROP_COMP:
+            ptr = get_double(model, config, "power_transducer_ratio")
+            ctr = get_double(model, config, "current_transducer_ratio")
+            a = cls.ratios(model, name)
+            current = [a[0]*get_complex(model, name, "current_in_A"), a[1]*get_complex(model, name, "current_in_C")]
+            comp = [complex(get_double(model, config, f"compensator_r_setting_{x}"), get_double(model, config, f"compensator_x_setting_{x}")) for x in "AB"]
+            if bank:
+                ct = 1 if get_int(model, config, "CT_phase") == PHASE_B else 0
+                value = sense[min(pt, 1)]/ptr - (current[ct]/ctr*comp[ct] if ctr != 0 else 0)
+                return [value]*3
+            sense = [sense[k]/ptr - (current[k]/ctr*comp[k] if ctr != 0 else 0) for k in range(2)]
+        elif control not in (OUTPUT_VOLTAGE, REMOTE_NODE):
+            return [0j]*3
+        if bank:
+            return [sense[min(pt, 1)]]*3
+        return [sense[0], sense[1], 0j]
+
+    @classmethod
+    def units(cls, model:Any, name:str) -> list[int]:
+        """The controlled units: the bank (0), the two regulators of an
+        `OPEN_DELTA_ABBC` bank (0 and 1), or the three phases"""
+        if get_int(model, cls.config(model, name), "control_level") == BANK:
+            return [0]
+        return [0, 1] if cls.open_delta(model, name) else [0, 1, 2]
+
+    @classmethod
     def _reverse_flow(cls, model:Any, name:str, taps:list[int]) -> list[bool]:
         """Reverse-flow detection of `regulator::postsync()`; the phases
         whose lock starts now"""
@@ -254,6 +353,9 @@ class Regulator(Link):
             return new
         direction = get_int(model, name, "flow_direction")
         reverse = [(direction >> (4*k)) & 0xF == 2 for k in range(3)]
+        if cls.open_delta(model, name) and get_int(model, config, "control_level") != BANK:
+            # the regulator on tap_B has its series winding in line C
+            reverse = [reverse[0], reverse[2], False]
         def lock(k:int) -> int:
             return 0 if mode == LOCK_NEUTRAL else taps[k]
         if get_int(model, config, "control_level") == BANK:
@@ -334,7 +436,7 @@ class Regulator(Link):
         banked = get_int(model, config, "control_level") == BANK
         taps = cls.taps(model, name)
         cls._reverse_flow(model, name, taps)
-        units = [0] if banked else [0, 1, 2]
+        units = cls.units(model, name)
         for k in units:
             state["mech_flag"][k] = 1 if state["mech_next"][k] <= t0 else state["mech_flag"][k]
             state["dwell_flag"][k] = 1 if state["dwell_next"][k] <= t0 else 0
@@ -373,7 +475,7 @@ class Regulator(Link):
         if state.get("step_taps") is not None:
             for k, x in enumerate("ABC"):
                 set_double(model, name, f"tap_{x}_change_count", state["step_counts"][k] + (after[k] != state["step_taps"][k]))
-        units = [0] if get_int(model, config, "control_level") == BANK else [0, 1, 2]
+        units = cls.units(model, name)
         return after != before or any(state["first_run"][k] < 1 for k in units)
 
     @classmethod

@@ -249,3 +249,161 @@ def test_zero_resistance(helpers):
     assert r.returncode == 0, r.stderr
     assert any("regulator_resistance has been set to zero" in x for x in helpers.warnings(r))
     assert powerflow.get_double(r.model, "r12", "regulator_resistance") > 0
+
+#
+# Open-delta (AB-BC) regulator
+#
+VLL = 4160
+
+def od_regulator(control:str="MANUAL", config:str="", extra:str="", load:str="", center:float=4300, rtype:str="B", width:float=60, phases:str="ABC") -> str: # pylint: disable=too-many-arguments,too-many-positional-arguments
+    return f"""
+object regulator_configuration {{ name rc; connect_type OPEN_DELTA_ABBC; band_center {center}; band_width {width}; time_delay 30; dwell_time 15;
+    raise_taps 16; lower_taps 16; regulation 0.10; Control {control}; Type {rtype}; {config} }}
+object node {{ name n1; phases ABC; nominal_voltage {VLL/math.sqrt(3)}; bustype SWING; }}
+object regulator {{ name r12; phases {phases}; from n1; to n2; configuration rc; {extra} }}
+object node {{ name n2; phases ABCD; nominal_voltage {VLL/math.sqrt(3)}; {load} }}
+"""
+
+def od_matrices(a1:float, a2:float) -> tuple[np.ndarray,np.ndarray]:
+    """Kersting's open-delta matrices, written out independently: `V_out =
+    A V_in` with `V_AB = a1 V_ab`, `V_BC = a2 V_bc` and no zero sequence
+    at the output; `I_in = d I_out`"""
+    w = np.array([[2, 1, 0], [0, 2, 1], [1, 0, 2]])/3
+    a_ll = np.array([[1/a1, 0, 0], [0, 1/a2, 0], [-1/a1, -1/a2, 0]])
+    d_ll = np.array([[1, -1, 0], [0, 1, -1], [-1, 0, 1]])
+    return w @ a_ll @ d_ll, np.array([[1/a1, 0, 0], [-1/a1, 0, -1/a2], [0, 0, 1/a2]])
+
+def line_to_line(v:np.ndarray) -> np.ndarray:
+    return np.array([v[0] - v[1], v[1] - v[2], v[2] - v[0]])
+
+@pytest.mark.parametrize("rtype", ["A", "B"])
+def test_open_delta_manual(helpers, rtype):
+    """No-load output: `V_ab = V_AB/a1` (tap_A), `V_bc = V_BC/a2` (tap_B);
+    tap_C has no effect"""
+    r = helpers.run(od_regulator(extra="tap_A 5; tap_B -3; tap_C 9;", rtype=rtype), lines=False)
+    assert r.returncode == 0, r.stderr
+    per = 0.10/16
+    a1, a2 = (1/(1 + t*per) if rtype == "A" else 1 - t*per for t in (5, -3))
+    vin = line_to_line(source(VLL/math.sqrt(3)))
+    vout = line_to_line(helpers.voltages(r.model, "n2"))
+    assert abs(vout[0] - vin[0]/a1) < 1e-2 and abs(vout[1] - vin[1]/a2) < 1e-2
+    assert abs(sum(vout)) < 1e-6
+    assert taps(r.model) == [5, -3, 9]
+
+def test_open_delta_admittance(helpers):
+    """`Yff = d Y A`, `Yft = -d Y`, `Ytf = -Y A`, `Ytt = Y`: no current at
+    the no-load output `A V`, and the input current is `d` times the
+    output current"""
+    m = helpers.model(od_regulator(extra="tap_A 4; tap_B -2; regulator_resistance 0.01;"), lines=False)
+    yff, yft, ytf, ytt = Regulator.admittance(m, "r12")
+    amat, d = od_matrices(1 - 4*0.10/16, 1 + 2*0.10/16)
+    vf = source(2400)
+    assert np.allclose(ytt, 100*np.eye(3)) and np.allclose(ytf @ vf + ytt @ (amat @ vf), 0)
+    vt = amat @ vf - np.array([3+1j, -2+2j, -1-3j])*0.01
+    i_out = -(ytf @ vf + ytt @ vt)
+    assert np.allclose(yff @ vf + yft @ vt, d @ i_out)
+    assert Regulator.paths(m, "r12") == [(1, 0, 0, 0), (1, 1, 0, 1), (1, 2, 0, 2)]
+
+def test_open_delta_load(helpers):
+    """A delta load on the output, checked against a fixed-point solution
+    of `V_out = A V_in - r I_out`; power in equals power out plus the
+    resistance losses"""
+    loads = (300e3+100e3j, 200e3+80e3j, 250e3+90e3j)
+    load = " ".join(f"power_{x} {s.real:.0f}{s.imag:+.0f}j;" for x, s in zip("ABC", loads))
+    r = helpers.run(od_regulator(extra="tap_A 6; tap_B 2; regulator_resistance 0.05;", load=load), lines=False)
+    assert r.returncode == 0, r.stderr
+    per = 0.10/16
+    amat, d = od_matrices(1 - 6*per, 1 - 2*per)
+    vin = source(VLL/math.sqrt(3))
+    vout = amat @ vin
+    for _ in range(200):
+        vll = line_to_line(vout)
+        ill = np.conj(np.array(loads)/vll)
+        i_out = np.array([ill[0] - ill[2], ill[1] - ill[0], ill[2] - ill[1]])
+        vout = amat @ vin - 0.05*i_out
+    assert np.max(np.abs(helpers.voltages(r.model, "n2") - vout)) < 1e-3
+    i_in = np.array([powerflow.get_complex(r.model, "r12", f"current_in_{x}") for x in "ABC"])
+    assert np.max(np.abs(i_in - d @ i_out)) < 1e-3
+    s_in = np.sum(vin*np.conj(d @ i_out))
+    assert abs(s_in - sum(loads) - 0.05*np.sum(np.abs(i_out)**2)) < 1.0
+
+def test_open_delta_output_voltage(helpers):
+    """OUTPUT_VOLTAGE: each regulator jumps into the band of its
+    line-to-line voltage, `ceil((4300 - 4160)/(4300*0.10/16))` = 6 taps;
+    tap_C does not move"""
+    r = helpers.run(od_regulator("OUTPUT_VOLTAGE"), stop="2020-01-01 00:05:00", lines=False)
+    assert r.returncode == 0, r.stderr
+    assert taps(r.model) == [6, 6, 0] and counts(r.model) == [1, 1, 0]
+    vout = line_to_line(helpers.voltages(r.model, "n2"))
+    assert abs(abs(vout[0]) - 4300) < 30 and abs(abs(vout[1]) - 4300) < 30
+
+def test_open_delta_bank(helpers):
+    """BANK control from the B-C regulator (PT_phase B) moves both
+    regulators together"""
+    r = helpers.run(od_regulator("OUTPUT_VOLTAGE", "control_level BANK; PT_phase B; CT_phase B;", center=4250), stop="2020-01-01 00:05:00", lines=False)
+    assert r.returncode == 0, r.stderr
+    t = taps(r.model)
+    assert t[0] == t[1] == math.ceil((4250 - VLL)/(4250*0.10/16))
+
+def test_open_delta_line_drop_compensation(helpers):
+    """LDC: regulator 1 compensates `V_ab/PT` with `a1 I_A` and the phase A
+    settings, regulator 2 compensates `V_cb/PT` with `a2 I_C` and the
+    phase B settings"""
+    config = ("current_transducer_ratio 100; power_transducer_ratio 34.67; compensator_r_setting_A 2; compensator_x_setting_A 6;"
+        " compensator_r_setting_B 5; compensator_x_setting_B 3;")
+    load = "power_A 300000+100000j; power_B 300000+100000j; power_C 300000+100000j;"
+    r = helpers.run(od_regulator("LINE_DROP_COMP", config, load=load, center=120, width=1), stop="2020-01-01 00:05:00", lines=False)
+    assert r.returncode == 0, r.stderr
+    m = r.model
+    a = Regulator.ratios(m, "r12")
+    v = helpers.voltages(m, "n2")
+    ia, ic = (powerflow.get_complex(m, "r12", f"current_in_{x}") for x in "AC")
+    monitored = Regulator.monitored(m, "r12")
+    assert np.isclose(monitored[0], (v[0] - v[1])/34.67 - a[0]*ia/100*(2+6j))
+    assert np.isclose(monitored[1], (v[2] - v[1])/34.67 - a[1]*ic/100*(5+3j))
+    assert all(abs(abs(x) - 120) <= 0.5 for x in monitored[:2])
+    assert taps(m)[2] == 0
+
+def test_open_delta_reverse_flow(helpers):
+    """Reverse flow locks the taps at 0; the B-C regulator follows phase C"""
+    load = "power_A -400000; power_B -400000; power_C -400000;"
+    r = helpers.run(od_regulator("OUTPUT_VOLTAGE", "reverse_flow_control LOCK_NEUTRAL;", load=load, center=4000), stop="2020-01-01 00:05:00", lines=False)
+    assert r.returncode == 0, r.stderr
+    assert taps(r.model) == [0, 0, 0]
+
+@pytest.mark.parametrize("method", ["FD_BX", "DC"])
+def test_open_delta_other_methods(helpers, method):
+    r = helpers.run(od_regulator(extra="tap_A 5; tap_B 3;", load="power_A 100000; power_B 100000; power_C 100000;"), module=f"solver_method {method};", lines=False)
+    assert r.returncode == 0, r.stderr
+
+def test_open_delta_phases(helpers):
+    r = helpers.run(od_regulator(phases="AB"), lines=False)
+    assert r.returncode != 0
+    assert any("OPEN_DELTA_ABBC connections require phases A, B and C" in x for x in helpers.errors(r)), r.stderr
+
+IEEE37 = {
+    "781": (2519.990-1420.250j, -2489.970-1420.290j, -30.012+2840.530j),
+    "801": (2481.080-1400.440j, -2469.260-1402.250j, -11.346+2802.400j),
+    "702": (2459.310-1390.390j, -2456.550-1393.210j, -1.807+2783.160j),
+    "703": (2437.500-1381.640j, -2444.790-1388.500j, 8.595+2769.500j),
+    "709": (2420.040-1368.100j, -2432.360-1388.240j, 14.203+2755.710j),
+    "775": (242.004-136.810j, -243.236-138.824j, 1.420+275.571j),
+    "711": (2386.460-1344.670j, -2408.880-1392.150j, 25.389+2736.040j),
+    "838": (2387.420-1346.580j, -2408.880-1392.150j, 24.433+2737.950j),
+}
+"""Node voltages of `data/ieee37_open_delta.glm` solved by gridlabd NR with
+open-delta support (arras-energy/gridlabd#417, see `data/README.md`)"""
+
+def test_open_delta_ieee37(helpers):
+    """The IEEE 37-node feeder with its open-delta regulator (taps 7 and 4,
+    type A): the regulator output is `V_AB/a1` and `V_BC/a2`, 1.04375 and
+    1.025 pu of 4800 V, and the node voltages match gridlabd's"""
+    import os # pylint: disable=import-outside-toplevel
+    from arras.runner import Runner # pylint: disable=import-outside-toplevel
+    r = Runner(os.path.join(helpers.DATA, "ieee37_open_delta.glm"))
+    assert r.returncode == 0, r.stderr
+    vout = line_to_line(helpers.voltages(r.model, "781"))
+    assert abs(abs(vout[0])/4800 - (1 + 7*0.10/16)) < 1e-4 and abs(abs(vout[1])/4800 - (1 + 4*0.10/16)) < 1e-4
+    for node, expected in IEEE37.items():
+        v = helpers.voltages(r.model, node)
+        assert np.max(np.abs(v - np.array(expected))/np.abs(expected)) < 1e-4, node
