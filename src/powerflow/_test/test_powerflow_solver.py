@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from powerflow.solver import Network, SolverError, solve, nominal, branch_currents, dc_branch_power
+from powerflow.solver import _pu, _tolerance
 
 VB = 2401.7771
 
@@ -238,6 +239,49 @@ def test_close_start_kept():
     again = solve(net)
     assert again.success and again.iterations == 0
     assert np.allclose(again.V, first.V, rtol=0, atol=1e-9)
+
+def hv_switch(zsw:complex) -> Network:
+    """A 132.79 kV line, a closed switch of impedance `zsw` on each phase,
+    and a line to an unbalanced load (the switches `1_sw` and `3_sw` of
+    the IEEE 342 network have `1e-6-1e-4j` ohm, #14)"""
+    vb = 132790.0
+    net = Network()
+    def bus(name, btype="PQ"):
+        return [net.add_bus(f"{name}.{x}", vb, nominal(vb, k), btype)
+                for k, x in enumerate("ABC")]
+    a, b, c, d = bus("a", "REF"), bus("b"), bus("c"), bus("d")
+    Y = np.linalg.inv(Z)
+    ys = np.eye(3) / zsw
+    net.add_branch(a, b, Y, -Y, -Y, Y)
+    net.add_branch(b, c, ys, -ys, -ys, ys)
+    net.add_branch(c, d, Y, -Y, -Y, Y)
+    for k in range(3):
+        net.add_wye_load(d[k], S=(3e6+1e6j)*(1+0.2*k))
+    return net
+
+@pytest.mark.parametrize("method", ["NR", "FD_XB", "FD_BX"])
+def test_roundoff_tolerance(method):
+    """A closed switch of about 1e-4 ohm at 132.79 kV puts 1.76e8 per unit
+    in the admittance matrix, so the mismatch's round-off is above 1e-8;
+    the solution stops at the round-off floor instead of iterating to the
+    limit (#14). Before this change none of the methods converges in 50
+    iterations."""
+    result = solve(hv_switch(1e-6-1e-4j), method, max_it=50)
+    assert result.success, result.message
+    reference = solve(hv_switch(1e-2+1e-2j), method)
+    assert reference.success
+    # the voltage drops of the two switches differ by under 1 V
+    assert np.max(np.abs(result.V - reference.V)) < 1.0
+
+def test_roundoff_tolerance_unchanged():
+    """The tolerance is not raised on networks whose round-off is below it"""
+    net = off_nominal(480/np.sqrt(3))
+    vb, Ypu = _pu(net)
+    V = np.array(net.v0, dtype=complex) / vb
+    assert _tolerance(Ypu, V, np.arange(3, len(V)), 1e-8) == 1e-8
+    vb, Ypu = _pu(hv_switch(1e-6-1e-4j))
+    V = np.array(hv_switch(1e-6-1e-4j).v0, dtype=complex) / vb
+    assert 1e-7 < _tolerance(Ypu, V, np.arange(3, len(V)), 1e-8) < 1e-5
 
 def test_all_reference():
     net = Network()

@@ -17,7 +17,9 @@ METHOD_NAMES = {SM_NR: "NR", SM_FD_XB: "FD_XB", SM_FD_BX: "FD_BX", SM_DC: "DC"}
 with NR)"""
 
 PF_TOL = 1e-8
-"""PYPOWER mismatch tolerance (per unit of 1 MVA)"""
+"""PYPOWER mismatch tolerance (per unit of 1 MVA); `solver.solve()` raises it
+to `solver.ROUNDOFF_MARGIN` times the mismatch's round-off floor when that
+is larger (#14)"""
 
 PRE = "prerotated_current"
 """Load kind of the fixed (pre-rotated) currents: the node accumulators
