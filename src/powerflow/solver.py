@@ -38,7 +38,17 @@ sequence reduction:
    fixed current, gridlabd's pre-rotated current, draws `V conj(I)`), so the
    injections are computed at the voltages of the last solution and
    PYPOWER is called again until the injections change by less than the
-   solution tolerance (`max_outer` calls at most).
+   solution tolerance (`max_outer` calls at most);
+6. the iterative methods (`NR`, `FD_XB`, `FD_BX`) start from the
+   zero-injection linear solution of the `PQ` buses (`REF` and `PV` buses
+   at their initial voltages, constant-impedance loads in the matrix)
+   when its power mismatch is smaller than that of the buses' initial
+   voltages, and from the initial voltages otherwise. The initial
+   voltages of the first solution are the nominal voltages (a flat
+   start), from which NR diverges when a branch with a large admittance
+   has an off-nominal ratio, such as a regulator with its taps away from
+   neutral; later solutions start from the previous one, which is
+   usually kept.
 
 Given a network, `solve()` is expected to return the voltages at which:
 
@@ -127,6 +137,7 @@ from typing import Any
 import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.csgraph import connected_components
+from scipy.sparse.linalg import spsolve
 
 from arras._pypower.newtonpf import newtonpf
 from arras._pypower.fdpf import fdpf
@@ -570,6 +581,41 @@ def _fd_matrices(net:Network, vb:np.ndarray, Ypu:sp.csr_matrix, method:str) -> t
         return _laplacian(n, reactance), _laplacian(n, full, shunt)
     return _laplacian(n, full), _laplacian(n, reactance, shunt)
 
+def _mismatch(net:Network, vb:np.ndarray, Ypu:sp.csr_matrix, V:np.ndarray, buses:np.ndarray) -> float: # pylint: disable=invalid-name
+    """Largest power mismatch (per unit) of `buses` at voltages `V` (per
+    unit), with the voltage-dependent loads evaluated at `V`"""
+    if len(buses) == 0:
+        return 0.0
+    with np.errstate(all="ignore"):
+        S = V*np.conj(Ypu @ V) + net.load_power(V*vb)/net.sbase # pylint: disable=invalid-name
+        worst = np.max(np.abs(S[buses]))
+    return float(worst) if np.isfinite(worst) else math.inf
+
+def _start(net:Network, vb:np.ndarray, Ypu:sp.csr_matrix, V0:np.ndarray, ref:np.ndarray, pv:np.ndarray, pq:np.ndarray) -> np.ndarray: # pylint: disable=invalid-name,too-many-arguments,too-many-positional-arguments
+    """Starting voltages (per unit) of the iterative methods: the
+    zero-injection linear solution of the `PQ` buses, with the `REF` and
+    `PV` buses at their initial voltages and the constant-impedance loads
+    in `Ypu`, when its power mismatch is smaller than that of the initial
+    voltages `V0`; otherwise `V0`. A flat start is far from the solution
+    when a branch with a large admittance has an off-nominal ratio
+    (regulators, transformers) or a bus's nominal voltage is not that of
+    its side of a transformer, and NR then diverges from it (#12); a start
+    that is already close, such as the previous solution, is kept."""
+    if len(pq) == 0:
+        return V0
+    fixed = np.concatenate((ref, pv))
+    try:
+        with warnings.catch_warnings(), np.errstate(all="ignore"):
+            warnings.simplefilter("ignore")
+            linear = V0.copy()
+            linear[pq] = spsolve(Ypu[pq][:, pq].tocsc(), -(Ypu[pq][:, fixed] @ V0[fixed]))
+    except RuntimeError: # scipy: singular factor
+        return V0
+    if not np.all(np.isfinite(linear)):
+        return V0
+    buses = np.concatenate((pv, pq))
+    return linear if _mismatch(net, vb, Ypu, linear, buses) < _mismatch(net, vb, Ypu, V0, buses) else V0
+
 def solve(net:Network, method:str="NR", tol:float=1e-8, max_it:int=500, max_outer:int=100) -> Result: # pylint: disable=too-many-locals,too-many-branches,too-many-return-statements
     """Solve a network
 
@@ -608,7 +654,7 @@ def solve(net:Network, method:str="NR", tol:float=1e-8, max_it:int=500, max_oute
     ppopt = ppoption(PF_TOL=tol, PF_MAX_IT=max_it, PF_MAX_IT_FD=max_it, VERBOSE=0, OUT_ALL=0)
     if method != "NR" and len(pq) > 0:
         Bp, Bpp = _fd_matrices(net, vb, Ypu, method) # pylint: disable=invalid-name
-    V = V0.copy() # pylint: disable=invalid-name
+    V = _start(net, vb, Ypu, V0, ref, pv, pq) # pylint: disable=invalid-name
     load = net.load_power(V*vb) / net.sbase
     total = 0
     for call in range(1, max_outer+1):
