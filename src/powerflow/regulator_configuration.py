@@ -28,23 +28,31 @@ Syntax
 Description
 -----------
 
-A library object that `regulator`, not ported yet, refers to. When it
-initializes, it is expected to fail when:
+A library object that `regulator` refers to. When it initializes, it is
+expected to fail when:
 
 1. `Control` is `LINE_DROP_COMP` and `power_transducer_ratio` is 0;
 2. `control_level` is `BANK` and `CT_phase` or `PT_phase` is not exactly
    one phase;
 3. `raise_taps` or `lower_taps` is not positive;
 4. `Control` is not `MANUAL` and `regulation` is 0, or `connect_type` is
-   not `WYE_WYE` (with a warning when `band_width` is 0);
-5. `connect_type` is not `WYE_WYE`;
-6. the solver method is `GS`.
+   neither `WYE_WYE` nor `OPEN_DELTA_ABBC` (with a warning when
+   `band_width` is 0);
+5. `connect_type` is `OPEN_DELTA_ABBC`, `control_level` is `BANK`, and
+   `PT_phase` or `CT_phase` is `C` (the bank has two regulators, selected
+   with `A` and `B`; see `powerflow.regulator`);
+6. `connect_type` is neither `WYE_WYE` nor `OPEN_DELTA_ABBC`;
+7. the solver method is `GS`.
 
 Differences from gridlabd (as of gridlabd master 076e78a, 2026-08-16)
 -----------------------------------------------------------------
 
-1. A `connect_type` other than `WYE_WYE` fails with every solver method;
-   gridlabd allows it with FBS, which this module solves with NR.
+1. A `connect_type` other than `WYE_WYE` and `OPEN_DELTA_ABBC` fails with
+   every solver method; gridlabd allows it with FBS, which this module
+   solves with NR.
+2. `OPEN_DELTA_ABBC` works with every solver method and in the automatic
+   controls, as in arras-energy/gridlabd#417; gridlabd master allows it
+   with FBS and `MANUAL` control only.
 
 References
 ----------
@@ -104,7 +112,7 @@ class RegulatorConfiguration(LibraryObject):
     )
 
     @classmethod
-    def check(cls, model:Any, name:str) -> None:
+    def check(cls, model:Any, name:str) -> None: # pylint: disable=too-many-branches
         control = get_int(model, name, "Control")
         if control == LINE_DROP_COMP and get_double(model, name, "power_transducer_ratio") == 0:
             raise PowerflowError("power_transducer_ratio must be set as a non-zero value when operating in LINE_DROP_COMP mode")
@@ -121,9 +129,12 @@ class RegulatorConfiguration(LibraryObject):
                 msg(model, name).warning("band_width is set to zero in automatic control. May cause oscillations.")
             if get_double(model, name, "regulation") == 0:
                 raise PowerflowError("regulation must be set to a non-zero number when operating in an automatic controlled mode.")
-            if connect != WYE_WYE:
-                raise PowerflowError("At this time, only WYE_WYE regulators are supported in automatic control modes.")
-        if connect != WYE_WYE:
-            raise PowerflowError("Only WYE_WYE regulator connections are fully supported in FBS & NR solvers at this time.")
+            if connect not in (WYE_WYE, OPEN_DELTA_ABBC):
+                raise PowerflowError("At this time, only WYE_WYE and OPEN_DELTA_ABBC regulators are supported in automatic control modes.")
+        if connect == OPEN_DELTA_ABBC and get_int(model, name, "control_level") == BANK:
+            if PHASE_C in (get_int(model, name, "PT_phase"), get_int(model, name, "CT_phase")):
+                raise PowerflowError("OPEN_DELTA_ABBC regulators in BANK control_level must use PT_phase and CT_phase A (regulator AB) or B (regulator BC).")
+        if connect not in (WYE_WYE, OPEN_DELTA_ABBC):
+            raise PowerflowError("Only WYE_WYE and OPEN_DELTA_ABBC regulator connections are supported in the NR solver at this time.")
         if g(model, "solver_method") == SM_GS:
             raise PowerflowError("Regulators are not supported in the Gauss-Seidel solver method.")

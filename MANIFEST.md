@@ -66,6 +66,7 @@ adds, moves, or deletes a file.
 | `src/powerflow/_test/test_validate_classes.py` | runs the class validation; tests the extractor | |
 | `src/powerflow/_test/data/README.md` | test data provenance | |
 | `src/powerflow/_test/data/unbalanced_feeder.glm` | feeder written for the tests | |
+| `src/powerflow/_test/data/ieee37_open_delta.glm` | IEEE 37-node feeder with an open-delta regulator | curated; used by `test_open_delta_ieee37` in `test_powerflow_transformer.py` |
 | `src/powerflow/_validate/README.md` | class validation: inputs, procedure, results (7 differences, #5) | |
 | `src/powerflow/_validate/extract_classes.py` | extracts gridlabd's classes from its C++ source | run by hand on a gridlabd checkout |
 | `src/powerflow/_validate/validate_classes.py` | compares the registered classes with the extract | run by hand and by `_test/test_validate_classes.py` |
