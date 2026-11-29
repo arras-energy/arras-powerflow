@@ -54,7 +54,11 @@ Given a network, `solve()` is expected to return the voltages at which:
 
 - with `NR` (`newtonpf()`), `FD_XB`, or `FD_BX` (`fdpf()`), the power
   mismatch of every bus that is not a reference bus is below the
-  tolerance in per unit, for the full three-phase network (the
+  tolerance in per unit (or, when it is larger, below `ROUNDOFF_MARGIN`
+  times the mismatch's floating-point round-off,
+  `eps max_i |V_i| sum_j |Y_ij||V_j|`, which closed switches and very
+  short lines at high base voltages make larger than 1e-8 per unit; #14),
+  for the full three-phase network (the
   fast-decoupled methods only simplify their iteration matrices: B' and
   B'' are built phase by phase from the same-phase terms of the links'
   admittance matrices, without the terms between phases, because
@@ -128,6 +132,7 @@ References
   CRC Press, 2017 (phase-frame line models)
 """
 
+import sys
 import math
 import cmath
 import warnings
@@ -152,6 +157,10 @@ BUS_TYPES = ("PQ", "PV", "REF")
 
 PHASE_ANGLES = (0.0, -2*math.pi/3, 2*math.pi/3)
 """Nominal angles of phases A, B, C (radians)"""
+
+ROUNDOFF_MARGIN = 8.0
+"""Multiple of the round-off floor of the power mismatch below which the
+iterative methods are not asked to go (see `solve()`)"""
 
 def nominal(vbase:float, phase:int) -> complex:
     """Nominal phase-to-ground voltage of a phase (0, 1, 2 for A, B, C)"""
@@ -591,6 +600,24 @@ def _mismatch(net:Network, vb:np.ndarray, Ypu:sp.csr_matrix, V:np.ndarray, buses
         worst = np.max(np.abs(S[buses]))
     return float(worst) if np.isfinite(worst) else math.inf
 
+def _tolerance(Ypu:sp.csr_matrix, V:np.ndarray, buses:np.ndarray, tol:float) -> float: # pylint: disable=invalid-name
+    """The mismatch tolerance for PYPOWER: `tol`, or `ROUNDOFF_MARGIN`
+    times the round-off floor of the mismatch of `buses` at voltages `V`
+    (per unit) when that is larger (#14). The mismatch of bus `i` is a sum
+    of terms whose magnitudes add up to `|V_i| sum_j |Y_ij||V_j|`, so its
+    floating-point error is about machine epsilon times that; a closed
+    switch or a very short line at a high base voltage puts terms of 1e8
+    per unit and more in the sum, and NR then cannot get below a `tol` of
+    1e-8."""
+    if len(buses) == 0:
+        return tol
+    with np.errstate(all="ignore"):
+        Vm = np.abs(V) # pylint: disable=invalid-name
+        scale = np.max((Vm * (abs(Ypu) @ Vm))[buses])
+    if not np.isfinite(scale):
+        return tol
+    return max(tol, ROUNDOFF_MARGIN * sys.float_info.epsilon * float(scale))
+
 def _start(net:Network, vb:np.ndarray, Ypu:sp.csr_matrix, V0:np.ndarray, ref:np.ndarray, pv:np.ndarray, pq:np.ndarray) -> np.ndarray: # pylint: disable=invalid-name,too-many-arguments,too-many-positional-arguments
     """Starting voltages (per unit) of the iterative methods: the
     zero-injection linear solution of the `PQ` buses, with the `REF` and
@@ -623,9 +650,11 @@ def solve(net:Network, method:str="NR", tol:float=1e-8, max_it:int=500, max_oute
     ---------
     - `net`: the network
     - `method`: `NR`, `FD_XB`, `FD_BX`, or `DC`
-    - `tol`: PYPOWER's mismatch tolerance (`PF_TOL`, per unit), also the
-      tolerance on the change of the voltage-dependent injections between
-      calls
+    - `tol`: PYPOWER's mismatch tolerance (`PF_TOL`, per unit), raised
+      for a call to `ROUNDOFF_MARGIN` times the round-off floor of the
+      mismatch at the call's starting voltages when that is larger; also
+      the tolerance on the change of the voltage-dependent injections
+      between calls
     - `max_it`: PYPOWER's iteration limit per call (`PF_MAX_IT`,
       `PF_MAX_IT_FD`)
     - `max_outer`: calls at most, to settle the voltage-dependent loads
@@ -655,10 +684,12 @@ def solve(net:Network, method:str="NR", tol:float=1e-8, max_it:int=500, max_oute
     if method != "NR" and len(pq) > 0:
         Bp, Bpp = _fd_matrices(net, vb, Ypu, method) # pylint: disable=invalid-name
     V = _start(net, vb, Ypu, V0, ref, pv, pq) # pylint: disable=invalid-name
+    buses = np.concatenate((pv, pq))
     load = net.load_power(V*vb) / net.sbase
     total = 0
     for call in range(1, max_outer+1):
         Sbus = -load # pylint: disable=invalid-name
+        ppopt["PF_TOL"] = _tolerance(Ypu, V, buses, tol)
         try:
             with warnings.catch_warnings(), np.errstate(all="ignore"):
                 warnings.simplefilter("ignore")
