@@ -196,6 +196,49 @@ def test_non_convergence():
     result = solve(net, max_it=20)
     assert not result.success and "did not converge" in result.message
 
+def off_nominal(secondary_vbase, taps=(8, 1, 5)):
+    """Swing node, a line, a regulator with its taps away from neutral, and
+    a 4160/480 V transformer whose secondary buses have base voltage
+    `secondary_vbase` (#12)"""
+    net = Network()
+    def buses(name, vbase):
+        btype = "REF" if name == "s" else "PQ"
+        return [net.add_bus(f"{name}.{x}", vbase, nominal(vbase, k), btype) for k, x in enumerate("ABC")]
+    src, mid, out, sec = buses("s", VB), buses("m", VB), buses("o", VB), buses("t", secondary_vbase)
+    Y = np.linalg.inv(Z)
+    net.add_branch(src, mid, Y, -Y, -Y, Y)
+    ia = np.diag(1 + np.array(taps)*0.1/16) # 1/a of a type A regulator
+    y = np.eye(3)*1e5*1e6/VB**2
+    net.add_branch(mid, out, ia @ ia @ y, -ia @ y, -ia @ y, y)
+    nt = 4160/480
+    yt = np.linalg.inv(np.eye(3)*(0.0127+0.0272j)*(480/np.sqrt(3))**2/50e3)
+    net.add_branch(out, sec, yt/nt**2, -yt/nt, -yt/nt, yt)
+    for k in range(3):
+        net.add_wye_load(out[k], S=300e3+100e3j)
+        net.add_wye_load(sec[k], S=30e3+10e3j)
+    return net
+
+@pytest.mark.parametrize("method", ["NR", "FD_XB", "FD_BX"])
+def test_off_nominal_start(method):
+    """A flat start far from the solution (a transformer secondary whose
+    base voltage is the primary's) starts from the zero-injection linear
+    solution instead, and gets the same voltages as with the right base
+    voltage (#12)"""
+    wrong = solve(off_nominal(VB), method)
+    right = solve(off_nominal(480/np.sqrt(3)), method)
+    assert wrong.success and right.success
+    assert np.max(np.abs(wrong.V - right.V)) < 1e-3
+    assert 255 < min(abs(wrong.V[9:])) < max(abs(wrong.V[9:])) < 280
+
+def test_close_start_kept():
+    """A start that is already the solution is kept: no iterations"""
+    net = off_nominal(480/np.sqrt(3))
+    first = solve(net)
+    net.v0 = list(first.V)
+    again = solve(net)
+    assert again.success and again.iterations == 0
+    assert np.allclose(again.V, first.V, rtol=0, atol=1e-9)
+
 def test_all_reference():
     net = Network()
     net.add_bus("a", 1, 1, "REF")
