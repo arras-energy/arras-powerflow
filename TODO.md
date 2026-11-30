@@ -7,7 +7,7 @@
 - [x] Copy the open `arras` issues specific to the package (arras-energy/arras#65, #72, #74 are #1, #2, #3)
 - [x] GitHub Pages deploys from the Documentation workflow (https://arras-energy.github.io/arras-powerflow; deployed from `main` since 2026-11-29)
 - [x] Re-run Validation after the `arras` pull request for arras-energy/arras#103 is merged (arras-energy/arras#104, merged 2026-11-28; Validation passes on `main` against `arras` `main`)
-- [ ] Install `arras-powerflow` in the CI of `arras-generators`, `arras-commercial`, and `arras-residential`, whose tests load `module powerflow;` (decision 1.2)
+- [x] Install `arras-powerflow` in the CI of `arras-generators`, `arras-commercial`, and `arras-residential`, whose tests load `module powerflow;` (decision 1.2; arras-energy/arras-generators#2, arras-energy/arras-commercial#10, arras-energy/arras-residential#5)
 - [ ] First release (`YEAR.MONTH.0`), after arras-energy/arras#103 is on `arras` `main`
 
 # Module
@@ -20,4 +20,4 @@
 - [ ] The `restoration` algorithm, and reliability (faults, reclosing, sectionalizing) with the `reliability` module (open question 12, arras-energy/arras#67)
 - [ ] Every gridlabd autotest of `module/powerflow/autotest/` ported to `src/powerflow/_test/data/`, or listed as not ported with the reason (decision 12.10)
 - [ ] Deltamode, frequency measurement, GFA, DER violation tests, violation recording, link ratings and limit checks (decision 12.9)
-- [ ] Document the test files that `src/powerflow/_test/README.md` does not describe yet (`building`, `ductbank`, `fault_check`, `impedance_dump`, `line_sensor`, `scheduled_load`), and add the modules missing from `MODULES` in `test_powerflow_module.py` to its doctest run
+- [ ] Document the test file that `src/powerflow/_test/README.md` does not describe yet (`fault_check`; `building`, `ductbank`, `impedance_dump`, `line_sensor`, and `scheduled_load` are described), and add the modules missing from `MODULES` in `test_powerflow_module.py` to its doctest run
