@@ -120,6 +120,21 @@ the solver refusing triplex lines, and the triplex warnings and errors
 (no phase S, bad diameter or insulation, missing conductor, unsupported
 method, z-matrix with a method other than NR).
 
+test_powerflow_line_sensor.py
+-----------------------------
+
+`line_sensor`: registration and its place after `line`; the voltage,
+current, and power interpolated at the sensor's location along an
+overhead line, with no noise, at the from end, the to end, and between
+them (where gridlabd measures at the from end); a location beyond either
+end clamped with gridlabd's warnings; noise that scales each part by
+`sqrt(1+n)` with `n` normal of the covariance's variances, repeatable for
+a seed, with the expected spread over 2000 postsync passes and no noise
+for a zero variance; correlated noise with the covariance's correlations
+(gridlabd uses the covariance in place of its Cholesky factor); the 1x4,
+2x6, and 4x4 covariance forms and the Cholesky factor; a sensor on a
+triplex line; the initialization errors with gridlabd's messages.
+
 test_powerflow_transformer.py
 -----------------------------
 
@@ -268,6 +283,19 @@ link currents; interval dumps rewriting with filemode `w`; meter bills;
 no meters; initialization (file deleted, negative interval, invalid
 version).
 
+test_powerflow_impedance_dump.py
+--------------------------------
+
+`impedance_dump`: registration and its place after `triplex_zipload`;
+the number format; the XML file of a feeder with an overhead line, a
+switch, and a capacitor (header, items in order, names, nodes, phases,
+length, voltages, and the line's `a`, `b`, `c`, `d`, `A`, `B` matrices
+against `I + ZY/2`, `Z`, `Y + YZY/4`, and their inverses from the line's
+own impedance and admittance), and `runcount`; the matrices of a link
+with partial phases; a dump at `runtime` for one group; the missing
+filename and empty group errors; a center-tapped transformer's items and
+a triplex line's line 1 voltages (gridlabd writes 120).
+
 test_powerflow_switch_coordinator.py
 ------------------------------------
 
@@ -300,6 +328,57 @@ on the pole against an independent computation, and the pole's totals
 and stress; a tilted pole; moments at every time step; failure opening
 the equipment (a parallel line carrying the load, the switch's node
 taken out); initialization errors and warnings.
+
+test_powerflow_building.py
+--------------------------
+
+`building`: registration (parent `load`, readiness level, defaults,
+keywords, the data file globals); the steady state of the thermal model
+(air and mass temperatures, mode) and the autosized `QH` against an
+independent computation, with the ZIP outputs, their power factors, and
+the measured powers; an undersized system with gridlabd's warnings and
+the saturated mode in the outputs; single-phase electric heating; the
+`RETAIL` defaults per floor area, the summer weekday loadshape, and the
+occupancy schedule from the data files; the seasons, data file lookups,
+and inverter settings; the inverter output of a standard and of `UNITY`;
+solar charging the battery up to `PG` with curtailment beyond `PX`;
+storage supplying the load; temperature, solar, and heating design
+sources from a `climate` object, a 2-hour `dt`, and the meter's energy
+and deltas; the initialization errors and warnings with gridlabd's
+messages; the inverter settings file errors.
+
+test_powerflow_scheduled_load.py
+--------------------------------
+
+`agricultural`, `public_service`, and `industrial`: registration
+(parent `load`, readiness level, the `schedule` method, defaults, their
+place after `building`); schedule parsing (records, aggregate and
+composite records, the month, weekday, and hour ranges, and their
+errors); the apparent power with leading and lagging power factors; an
+agricultural load's morning and afternoon schedule, its ZIP parts by
+phase, and the meter's energy, energy delta, and demand; a composite
+record normalized with gridlabd's warning, a single-phase load, and a
+leading power factor; weekdays from Monday; loads starting at the top
+of the hour; the sensitivity to a global; energy delta and demand
+intervals in local time; the `public_service` threshold and its
+inversion; the `industrial` composition of a NAICS code (by code and by
+index) and the composite record of gridlabd's `test_industrial.glm`; a
+NAICS data file of the user's and its errors; the initialization errors
+and the schedule warnings with gridlabd's messages.
+
+test_powerflow_ductbank.py
+--------------------------
+
+`ductbank`: registration (no parent, readiness level, keywords, the
+globals, its place before `zipload`); the configurations file; the
+duct, fill, air, and insulation resistances and the cable temperature of
+gridlabd's `test_ductbank.glm` (without the weather) against an
+independent computation, from the heat of the line's losses; explicit
+values without a configuration (gridlabd crashes) and the surface
+temperature from a global in degC, with the warning status; the alert
+status; the ground temperature global and a six-channel configuration;
+cables that do not fit; the initialization errors and the configuration
+file errors with gridlabd's messages.
 
 test_powerflow_solver.py
 ------------------------
