@@ -5,8 +5,8 @@
 - [x] Doctests of the README and the module docstrings
 - [x] Create the `approved` and `priority: *` labels
 - [x] Copy the open `arras` issues specific to the package (arras-energy/arras#65, #72, #74 are #1, #2, #3)
-- [ ] GitHub Pages deploys from the Documentation workflow (https://arras-energy.github.io/arras-powerflow)
-- [ ] Re-run Validation after the `arras` pull request for arras-energy/arras#103 is merged (until then `arras` `main` has its own `powerflow` package)
+- [x] GitHub Pages deploys from the Documentation workflow (https://arras-energy.github.io/arras-powerflow; deployed from `main` since 2026-11-29)
+- [x] Re-run Validation after the `arras` pull request for arras-energy/arras#103 is merged (arras-energy/arras#104, merged 2026-11-28; Validation passes on `main` against `arras` `main`)
 - [ ] Install `arras-powerflow` in the CI of `arras-generators`, `arras-commercial`, and `arras-residential`, whose tests load `module powerflow;` (decision 1.2)
 - [ ] First release (`YEAR.MONTH.0`), after arras-energy/arras#103 is on `arras` `main`
 
