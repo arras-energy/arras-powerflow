@@ -8,6 +8,7 @@
 - [x] GitHub Pages deploys from the Documentation workflow (https://arras-energy.github.io/arras-powerflow; deployed from `main` since 2026-11-29)
 - [x] Re-run Validation after the `arras` pull request for arras-energy/arras#103 is merged (arras-energy/arras#104, merged 2026-11-28; Validation passes on `main` against `arras` `main`)
 - [x] Install `arras-powerflow` in the CI of `arras-generators`, `arras-commercial`, and `arras-residential`, whose tests load `module powerflow;` (decision 1.2; arras-energy/arras-generators#2, arras-energy/arras-commercial#10, arras-energy/arras-residential#5)
+- [x] Data dictionary `DATAMODEL.json` and its Mermaid diagrams `DATAMODEL.md`, maintained by `.github/datamodel.py` (decision 1.10, #17)
 - [ ] First release (`YEAR.MONTH.0`), after arras-energy/arras#103 is on `arras` `main`
 
 # Module

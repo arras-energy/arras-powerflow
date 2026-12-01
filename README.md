@@ -67,12 +67,13 @@ pip install --no-deps "arras-climate @ git+https://github.com/arras-energy/arras
 pytest --cov                                          # tests, with coverage
 python3 src/powerflow/_validate/validate_classes.py    # classes against gridlabd's
 python3 .github/check_manifest.py                     # MANIFEST.md covers every file
+python3 .github/datamodel.py                          # DATAMODEL.json and DATAMODEL.md from the classes
 make docs                                             # documentation in docs/
 ```
 
 The tests load the `climate`, `pypower`, and `tape` modules, so `arras-climate`, `arras-pypower`, and `arras-tape` are installed for them; `--no-deps` keeps the installed `arras`. The tests install nothing themselves (`conftest.py` turns module installs off). To test with an `arras` working copy rather than its `main`, install it first (`pip install -e ../arras`), then this package with `pip install --no-deps -e .`. See `src/powerflow/_test/README.md` for what the tests check and `src/powerflow/_validate/README.md` for the validation. The coverage report for `main` is published at https://arras-energy.github.io/arras-powerflow/coverage/.
 
-Contributors: see [CONTRIBUTING.md](CONTRIBUTING.md). The design and its decisions are in [DESIGN.md](DESIGN.md), and a map of the files in [MANIFEST.md](MANIFEST.md).
+Contributors: see [CONTRIBUTING.md](CONTRIBUTING.md). The design and its decisions are in [DESIGN.md](DESIGN.md), a map of the files in [MANIFEST.md](MANIFEST.md), and the data dictionary of the classes in [DATAMODEL.json](DATAMODEL.json), with its Mermaid diagrams in [DATAMODEL.md](DATAMODEL.md).
 
 ## Source Code Repositories
 
