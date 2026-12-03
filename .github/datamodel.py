@@ -24,7 +24,12 @@ Run it after a change to a class, a property, or a global.
 
 Every `object` property of the module needs an entry in `REFERENCES`; the
 script fails, naming the property, when one is missing or when an entry
-names a property that does not exist.
+names a property that does not exist. `GROUPS` splits the class diagram
+when one diagram of all the classes would exceed Mermaid's size limit
+(`MAXSIZE`); the script fails when a diagram does.
+
+Only `REFERENCES` and `GROUPS` are specific to the module; the rest is the
+same in every module repository (from `arras-energy/arras-module-template`).
 """
 
 # pylint: disable=invalid-name,line-too-long
@@ -34,6 +39,8 @@ import sys
 import json
 import tomllib
 import importlib
+
+from typing import Callable
 
 from arras.model import Model
 from arras.oclass import Class, FLAGS, PASSCONFIG
@@ -49,7 +56,7 @@ MDFILE = os.path.join(ROOT, "DATAMODEL.md")
 
 REFERENCES: dict[str,list[str]] = {
     # class.property: classes the object is expected to be (`isa`); an empty
-    # list for any object; `module:class` names a class of another module
+    # list for any object; `module:class` names a class of another module.
     "node.reference_bus": ["node"],
     "node.topological_parent": ["node"],
     "link.from": ["node"],
@@ -192,33 +199,35 @@ def _member(name:str, item:dict) -> str:
     unit = f" [{item['unit']}]" if item["unit"] else ""
     return f"{ptype} {name}{unit}"
 
-def _roots(classes:dict) -> dict[str,list[str]]:
-    """Classes grouped by the root of their published inheritance"""
-    groups: dict[str,list[str]] = {}
-    for name in classes:
-        root = name
-        while classes[root]["parent"] is not None:
-            root = classes[root]["parent"]
-        groups.setdefault(root, []).append(name)
-    return groups
+def root(classes:dict, name:str) -> str:
+    """Root of the published inheritance of class `name`"""
+    while classes[name]["parent"] is not None:
+        name = classes[name]["parent"]
+    return name
 
-GROUPS = (
-    ("Nodes", "classes derived from `node` and `triplex_node`",
-        lambda c, root, name: root == "powerflow_object" and _isa(c, name, ("node", "triplex_node"))),
-    ("Links", "`powerflow_object` and the classes derived from `link`",
-        lambda c, root, name: root == "powerflow_object" and not _isa(c, name, ("node", "triplex_node"))),
-    ("Other classes", "library, control, measurement, and output classes",
-        lambda c, root, name: root != "powerflow_object"),
-)
-"""Diagrams: (title, description, membership test); a class goes in the
-first diagram whose test it passes"""
-
-def _isa(classes:dict, name:str, bases:tuple[str,...]) -> bool:
+def isa(classes:dict, name:str|None, bases:tuple[str,...]) -> bool:
+    """Class `name` is or inherits from one of the classes `bases`"""
     while name is not None:
         if name in bases:
             return True
         name = classes[name]["parent"]
     return False
+
+GROUPS: tuple[tuple[str,str,Callable[[dict,str],bool]],...] = (
+    ("Nodes", "classes derived from `node` and `triplex_node`",
+        lambda c, n: isa(c, n, ("node", "triplex_node"))),
+    ("Links", "`powerflow_object` and the classes derived from `link`",
+        lambda c, n: root(c, n) == "powerflow_object"),
+    ("Other classes", "library, control, measurement, and output classes",
+        lambda c, n: True),
+)
+"""Diagrams of the classes with their members, as (title, description,
+membership test of `(classes, name)`); a class goes in the first diagram
+whose test it passes, and every class must go in one; none for a single
+diagram"""
+
+MAXSIZE = 50000
+"""Largest diagram (characters; Mermaid's default `maxTextSize`)"""
 
 def _diagram(data:dict, names:list[str]) -> list[str]:
     classes = data["classes"]
@@ -275,7 +284,6 @@ def markdown(data:dict) -> str:
     """Mermaid diagrams of the data dictionary"""
     classes = data["classes"]
     module = data["module"]
-    roots = {name: root for root, names in _roots(classes).items() for name in names}
     lines = [
         f"# `{module}` data model",
         "",
@@ -295,18 +303,24 @@ def markdown(data:dict) -> str:
     ]
     lines += ["## Overview", "",
         "All the classes, with inheritance and references, without their members.", ""]
-    lines += _overview(data)
+    overview = _overview(data)
+    assert len("\n".join(overview[1:-1])) <= MAXSIZE, "the overview diagram is larger than MAXSIZE"
+    lines += overview
     lines.append("")
+    groups = GROUPS or (("Classes", "the classes with their published properties", lambda c, n: True),)
     remaining = list(classes)
-    for title, description, test in GROUPS:
-        names = [name for name in remaining if test(classes, roots[name], name)]
+    for title, description, test in groups:
+        names = [name for name in remaining if test(classes, name)]
         remaining = [name for name in remaining if name not in names]
         if not names:
             continue
         lines += [f"## {title}", "", f"{description[0].upper()}{description[1:]}." if description[0] != "`" else f"{description}.", ""]
-        lines += _diagram(data, names)
+        diagram = _diagram(data, names)
+        size = len("\n".join(diagram[1:-1]))
+        assert size <= MAXSIZE, f"diagram '{title}' has {size} characters (more than {MAXSIZE}): split it with GROUPS"
+        lines += diagram
         lines.append("")
-    assert not remaining, f"classes in no diagram: {remaining}"
+    assert not remaining, f"classes in no diagram of GROUPS: {', '.join(remaining)}"
     return "\n".join(lines)
 
 def main(*args:str) -> int:
