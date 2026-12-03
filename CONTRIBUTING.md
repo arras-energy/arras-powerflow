@@ -72,7 +72,6 @@ taking it.
        pip install --upgrade pip
        pip install -e . pytest      # installs arras from its main
        pip install --no-deps "arras-climate @ git+https://github.com/arras-energy/arras-climate" \
-           "arras-pypower @ git+https://github.com/arras-energy/arras-pypower" \
            "arras-tape @ git+https://github.com/arras-energy/arras-tape"  # modules some tests load
 
 3. Make your changes. Follow the conventions in [CLAUDE.md](CLAUDE.md) and

@@ -7,15 +7,15 @@ From the repository root:
 	. .venv/bin/activate
 	pip install -e . pytest
 	pip install --no-deps "arras-climate @ git+https://github.com/arras-energy/arras-climate" \
-	    "arras-pypower @ git+https://github.com/arras-energy/arras-pypower" \
 	    "arras-tape @ git+https://github.com/arras-energy/arras-tape"
 	pytest
 
 The package must be installed (editable or not), because `Model` finds the
 module through the `arras.modules` entry point in `pyproject.toml`; `pip`
-installs `arras`, numpy, and scipy with it (`requirements.txt`). A few
-tests load the `climate`, `pypower`, and `tape` modules, which are in their
-own distributions (decision 1.3); `--no-deps` keeps the installed `arras`.
+installs `arras`, `arras-pypower`, numpy, and scipy with it
+(`requirements.txt`). A few tests load the `climate`, `pypower`, and `tape`
+modules, which are in their own distributions (decision 1.3); `arras-pypower`
+comes with this package (1.11), and `--no-deps` keeps the installed `arras`.
 The repository's `conftest.py` turns `arras` module installs off, so the
 tests use no network and no credentials, and finish in under 30 seconds.
 

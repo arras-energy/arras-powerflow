@@ -1,10 +1,12 @@
 # The Arras Energy GridLAB-D engine: the powerflow module uses its model,
 # modules, classes, runner, exceptions, exit codes, and globals (geocodes),
 # and the private helpers that arras keeps for the module packages:
-# arras._core (local time; arras decision 1.16), arras._values (property
-# values; 1.18), and the vendored PYPOWER arras._pypower (the solver; 1.19)
+# arras._core (local time; arras decision 1.16) and arras._values (property
+# values; 1.18)
 arras @ git+https://github.com/arras-energy/arras
-# The network solver and the line, transformer, and sensor matrices; arras
-# also requires them, for arras._pypower
+# The vendored PYPOWER pypower._pypower, the network solver (decision 1.11)
+arras-pypower @ git+https://github.com/arras-energy/arras-pypower
+# The network solver and the line, transformer, and sensor matrices;
+# arras-pypower also requires them, for pypower._pypower
 numpy
 scipy
