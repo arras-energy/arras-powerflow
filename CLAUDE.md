@@ -130,5 +130,5 @@ changes without a push here.
   new or renamed `object` property needs its entry in `REFERENCES` there.
 - Update `MANIFEST.md` when adding, moving, or deleting files.
 - A change that needs a change in `arras` (the value helpers, `_core`,
-  the vendored PYPOWER, the runner) goes to `arras` first; this
-  repository's CI uses `arras` `main`.
+  the runner) goes to `arras` first, and one in the vendored PYPOWER to
+  `arras-pypower` first; this repository's CI uses their `main`.
