@@ -49,10 +49,11 @@ jobs:
       run: |
         pip install --upgrade pip
         pip install . pytest pytest-cov pylint   # non-editable: catches packaging mistakes; installs arras from its main
-        # some tests load the climate and tape modules, which are in their own
+        # some tests load the climate, pypower, and tape modules, which are in their own
         # distributions (decision 1.3); --no-deps keeps the arras just installed;
-        # arras-pypower (the pypower module and the solver) is a dependency (1.11)
+        # the solver, pypower8, is a dependency (1.12)
         pip install --no-deps "arras-climate @ git+https://github.com/arras-energy/arras-climate" \
+          "arras-pypower @ git+https://github.com/arras-energy/arras-pypower" \
           "arras-tape @ git+https://github.com/arras-energy/arras-tape"
 
     - name: Check manifest

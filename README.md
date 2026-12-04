@@ -6,7 +6,7 @@
 
 The gridlabd `powerflow` module for [Arras Energy](https://www.arras.energy/), implemented in Python for the [`arras`](https://github.com/arras-energy/arras) engine. Its objects describe a distribution network of nodes and links, and during an `arras` simulation users solve the unbalanced three-phase power flow of that network at each time step. The package registers all 56 classes of gridlabd's `module/powerflow` and the `powerflow::` globals: the base classes `powerflow_object`, `node`, and `link`; `fuse`, `line`, and the `overhead_line`, `underground_line`, and `triplex_line` subclasses (matrices from conductors and spacing by Carson's equations); `transformer` and `regulator` (with automatic tap control); `switch` with `recloser` and `sectionalizer`; `capacitor`, `load`, and `meter`; the triplex classes (`triplex_node`, `triplex_meter`, `triplex_load`, with triplex lines and center-tapped transformers solved on split-phase buses); the weather-driven loads `zipload`, `triplex_zipload`, and `pqload`; the scheduled loads `agricultural`, `industrial`, and `public_service`, and `building`; `substation`, `motor`, `vfd`, `series_reactor`, `volt_var_control`, `frequency_gen`, `emissions`, `switch_coordinator`, `load_tracker`, `pole`, `pole_mount`, `line_sensor`, `ductbank`, and `fault_check`; the `voltdump`, `currdump`, `billdump`, and `impedance_dump` writers; and the library classes (line, transformer, and regulator configurations, spacings, conductors, pole configurations, and the settings of `restoration` and `power_metrics`).
 
-gridlabd's Newton-Raphson solver is replaced by the PYPOWER 5.1.16 vendored in `arras-pypower` (`pypower._pypower`), given the network in phase coordinates (one bus per node phase, the full 3x3 link admittances), so unbalanced flows are solved without a sequence reduction. `solver_method` is `NR` (the default), `FD_XB`, `FD_BX`, or `DC`; `FBS` is deprecated and solved with NR. Reliability (faults, reclosing, the `restoration` algorithm), deltamode, and a few other features are not implemented; their globals and properties are published so that models that set them load.
+gridlabd's Newton-Raphson solver is replaced by [`pypower8`](https://github.com/eudoxys/pypower8) (MATPOWER 8.1 with the PYPOWER 5.1.16 API), given the network in phase coordinates (one bus per node phase, the full 3x3 link admittances), so unbalanced flows are solved without a sequence reduction. `solver_method` is `NR` (the default), `FD_XB`, `FD_BX`, or `DC`; `FBS` is deprecated and solved with NR. Reliability (faults, reclosing, the `restoration` algorithm), deltamode, and a few other features are not implemented; their globals and properties are published so that models that set them load.
 
 ## Documentation
 
@@ -22,7 +22,7 @@ See https://arras-energy.github.io/arras for the `arras` engine, and https://doc
 pip install "arras-powerflow @ git+https://github.com/arras-energy/arras-powerflow"
 ```
 
-The package needs Python 3.12, `arras`, which `pip` installs from `arras-energy/arras` when it is not installed already (an installed `arras` is kept), `arras-pypower`, for the vendored PYPOWER solver, and numpy and scipy. Some classes use other modules, which `arras` installs in the same way when a model loads them: a `substation` can follow a `load` of the `pypower` module (distribution `arras-pypower`), and the weather-driven loads, `building`, and `pole` read the weather from objects such as those of the `climate` module (distribution `arras-climate`). The `generators`, `residential`, and `commercial` modules (distributions `arras-generators`, `arras-residential`, and `arras-commercial`) connect their objects to `powerflow` meters and nodes.
+The package needs Python 3.12, `arras`, which `pip` installs from `arras-energy/arras` when it is not installed already (an installed `arras` is kept), `pypower8`, the solver, which `pip` installs from `eudoxys/pypower8`, and numpy and scipy. Some classes use other modules, which `arras` installs in the same way when a model loads them: a `substation` can follow a `load` of the `pypower` module (distribution `arras-pypower`), and the weather-driven loads, `building`, and `pole` read the weather from objects such as those of the `climate` module (distribution `arras-climate`). The `generators`, `residential`, and `commercial` modules (distributions `arras-generators`, `arras-residential`, and `arras-commercial`) connect their objects to `powerflow` meters and nodes.
 
 ## Example
 
@@ -62,6 +62,7 @@ The classes are registered in gridlabd's order:
 python3.12 -m venv .venv && . .venv/bin/activate
 pip install -e . pytest pytest-cov
 pip install --no-deps "arras-climate @ git+https://github.com/arras-energy/arras-climate" \
+    "arras-pypower @ git+https://github.com/arras-energy/arras-pypower" \
     "arras-tape @ git+https://github.com/arras-energy/arras-tape"  # modules the tests load
 pytest --cov                                          # tests, with coverage
 python3 src/powerflow/_validate/validate_classes.py    # classes against gridlabd's
@@ -70,7 +71,7 @@ python3 .github/datamodel.py                          # DATAMODEL.json and DATAM
 make docs                                             # documentation in docs/
 ```
 
-The tests load the `climate`, `pypower`, and `tape` modules, so `arras-climate` and `arras-tape` are installed for them (`arras-pypower` is a dependency); `--no-deps` keeps the installed `arras`. The tests install nothing themselves (`conftest.py` turns module installs off). To test with an `arras` working copy rather than its `main`, install it first (`pip install -e ../arras`), then this package with `pip install --no-deps -e .`. See `src/powerflow/_test/README.md` for what the tests check and `src/powerflow/_validate/README.md` for the validation. The coverage report for `main` is published at https://arras-energy.github.io/arras-powerflow/coverage/.
+The tests load the `climate`, `pypower`, and `tape` modules, so `arras-climate`, `arras-pypower`, and `arras-tape` are installed for them; `--no-deps` keeps the installed `arras`. The tests install nothing themselves (`conftest.py` turns module installs off). To test with an `arras` working copy rather than its `main`, install it first (`pip install -e ../arras`), then this package with `pip install --no-deps -e .`. See `src/powerflow/_test/README.md` for what the tests check and `src/powerflow/_validate/README.md` for the validation. The coverage report for `main` is published at https://arras-energy.github.io/arras-powerflow/coverage/.
 
 Contributors: see [CONTRIBUTING.md](CONTRIBUTING.md). The design and its decisions are in [DESIGN.md](DESIGN.md), a map of the files in [MANIFEST.md](MANIFEST.md), and the data dictionary of the classes in [DATAMODEL.json](DATAMODEL.json), with its Mermaid diagrams in [DATAMODEL.md](DATAMODEL.md).
 

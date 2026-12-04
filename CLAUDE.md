@@ -39,8 +39,10 @@ Depends on `arras` (`arras-energy/arras`): the public modules
 `arras.exceptions`, `exitcodes`, `globals`, `model`, `module`, `oclass`,
 `runner`, and two private modules `arras` keeps for the module packages:
 `arras._core` (local time) and `arras._values` (property value helpers).
-Depends on `arras-pypower` for `pypower._pypower`, the vendored PYPOWER
-5.1.16 the solver calls (decision 1.11), and on numpy and scipy directly.
+Depends on `pypower8` (`eudoxys/pypower8`, MATPOWER 8.1 with the PYPOWER
+5.1.16 API), the solver it calls (decision 1.12, which replaced the
+vendored `pypower._pypower` of `arras-pypower`, 1.11), and on numpy and
+scipy directly.
 
 ## Core conventions
 
@@ -75,6 +77,7 @@ Depends on `arras-pypower` for `pypower._pypower`, the vendored PYPOWER
 python3.12 -m venv .venv && . .venv/bin/activate
 pip install --upgrade pip && pip install -e . pytest pytest-cov
 pip install --no-deps "arras-climate @ git+https://github.com/arras-energy/arras-climate" \
+    "arras-pypower @ git+https://github.com/arras-energy/arras-pypower" \
     "arras-tape @ git+https://github.com/arras-energy/arras-tape"
 pytest --cov
 python3 src/powerflow/_validate/validate_classes.py
@@ -94,9 +97,8 @@ changes without a push here.
 
 ## Known rough edges (don't "fix" silently; mention or ask)
 
-- The package imports the private `arras._core` and `arras._values`, and
-  the private `pypower._pypower` of `arras-pypower` (`DESIGN.md`, Known
-  issues).
+- The package imports the private `arras._core` and `arras._values`
+  (`DESIGN.md`, Known issues), and `pypower8` from its `main` (1.12).
 - The class validation finds 7 differences from gridlabd's class
   definitions, in four classes (#5). They are `EXPECTED` in
   `_test/test_validate_classes.py`; fix them through that issue.
@@ -130,5 +132,5 @@ changes without a push here.
   new or renamed `object` property needs its entry in `REFERENCES` there.
 - Update `MANIFEST.md` when adding, moving, or deleting files.
 - A change that needs a change in `arras` (the value helpers, `_core`,
-  the runner) goes to `arras` first, and one in the vendored PYPOWER to
-  `arras-pypower` first; this repository's CI uses their `main`.
+  the runner) goes to `arras` first, and one in the solver to
+  `eudoxys/pypower8` first; this repository's CI uses their `main`.

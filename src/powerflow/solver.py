@@ -17,8 +17,8 @@ Description
 -----------
 
 The powerflow module replaces gridlabd's Newton-Raphson solver
-(`solver_nr.cpp`) with PYPOWER 5.1.16 (`pypower._pypower`, vendored in
-`arras-pypower`). PYPOWER solves
+(`solver_nr.cpp`) with `pypower8` (eudoxys/pypower8, MATPOWER 8.1 with the
+PYPOWER 5.1.16 API; decision 1.12). PYPOWER solves
 single-phase (positive-sequence) networks from a bus admittance matrix and
 bus power injections; this module gives it a three-phase network in phase
 coordinates instead, so that unbalanced flows are solved without a
@@ -127,7 +127,7 @@ Caveats
 References
 ----------
 
-- `pypower._pypower` (`arras-pypower`): `newtonpf.py`, `fdpf.py`, `dcpf.py`, `makeB.py`
+- `pypower8` (eudoxys/pypower8): `newtonpf.py`, `fdpf.py`, `dcpf.py`, `makeB.py`
   (the XB and BX conventions)
 - W. H. Kersting, *Distribution System Modeling and Analysis*, 4th ed.,
   CRC Press, 2017 (phase-frame line models)
@@ -145,10 +145,10 @@ import scipy.sparse as sp
 from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import spsolve
 
-from pypower._pypower.newtonpf import newtonpf
-from pypower._pypower.fdpf import fdpf
-from pypower._pypower.dcpf import dcpf
-from pypower._pypower.ppoption import ppoption
+from pypower8.newtonpf import newtonpf
+from pypower8.fdpf import fdpf
+from pypower8.dcpf import dcpf
+from pypower8.ppoption import ppoption
 
 METHODS = ("NR", "FD_XB", "FD_BX", "DC")
 """Solver methods `solve()` accepts"""
