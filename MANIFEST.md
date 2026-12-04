@@ -20,7 +20,7 @@ adds, moves, or deletes a file.
 - Add a class or a behavior: `src/powerflow/<class>.py` derived from `Node`, `Link`, or `Line`, `CLASSES` in `src/powerflow/__init__.py` (registration order of gridlabd's `init.cpp`), `_common.BEHAVIORS`, `MODULES` and the class list in `_test/test_powerflow_module.py`, `ORDER` in `_validate/extract_classes.py`
 - Change how the network is built or solved: `src/powerflow/_module.py`, `src/powerflow/solver.py` (decisions 12.3 to 12.5); tests `test_powerflow_solver.py`, `test_powerflow_flows.py`
 - Add or change a global: `load()` in `src/powerflow/__init__.py`, the package docstring, `test_load` in `_test/test_powerflow_module.py`
-- Change a property read/write helper, local time, or the PYPOWER solver: in `arras-energy/arras` (`arras._values`, `arras._core`, `arras._pypower`; decision 1.1)
+- Change a property read/write helper or local time: in `arras-energy/arras` (`arras._values`, `arras._core`; decision 1.1); the PYPOWER solver: in `arras-energy/arras-pypower` (`pypower._pypower`; decision 1.11)
 - Change what `generators`, `commercial`, or `residential` rely on (meter accumulators, `residential_nominal_current_X`, `_common.isa()`): here and in those repositories together (decision 1.2)
 - Update a data file gridlabd installs with the module: `src/powerflow/data/` and its README (package data, `pyproject.toml`)
 - Port a gridlabd autotest: `src/powerflow/_test/data/` and its `README.md` (decision 12.10)
@@ -86,13 +86,13 @@ adds, moves, or deletes a file.
 | `CONTRIBUTING.md` | contributor guide | approved-issue rule |
 | `TODO.md` | roadmap | |
 | `pyproject.toml` | packaging, entry point, package data, pytest and coverage settings | version here |
-| `requirements.txt` | dependencies (`arras` from GitHub, numpy, scipy) | |
+| `requirements.txt` | dependencies (`arras` and `arras-pypower` from GitHub, numpy, scipy) | |
 | `Makefile` | `make docs`, `make test`, `make manifest`, `make datamodel` | |
 | `conftest.py` | turns `arras` module installs off in tests | |
 | `LICENSE` | MIT | |
 | `.gitignore` | | |
 | `.gitattributes` | line endings | |
-| `.github/workflows/validate.yaml` | CI: manifest, data model, pylint, tests, coverage | also weekly; installs `arras-climate`, `arras-pypower`, and `arras-tape` for the tests |
+| `.github/workflows/validate.yaml` | CI: manifest, data model, pylint, tests, coverage | also weekly; installs `arras-climate` and `arras-tape` for the tests (`arras-pypower` is a dependency) |
 | `.github/workflows/deploy-pages.yml` | docs and coverage report to GitHub Pages | after Validation on `main` |
 | `.github/workflows/approved-issue.yaml` | closes new contributors' PRs without an approved issue | |
 | `.github/workflows/assign-issues.yaml` | assigns unassigned issues | |

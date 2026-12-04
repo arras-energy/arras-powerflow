@@ -212,8 +212,9 @@ Caveats
 - The objects get their behavior from class event handlers and the module
   solvers, so they work only in `arras.runner.Runner` simulations; calling
   the handlers outside a run raises `PowerflowError`.
-- PYPOWER is the version vendored in `arras._pypower` (5.1.16); numpy and
-  scipy are required.
+- PYPOWER is the version vendored in `arras-pypower` as
+  `pypower._pypower` (5.1.16), so `arras-pypower` is installed with this
+  package; numpy and scipy are required.
 - Every class gridlabd's powerflow module registers is implemented, but
   not every feature: the `restoration` algorithm, reliability (the
   `eventgen` module, link faults, `fault_check`'s reliability functions,
